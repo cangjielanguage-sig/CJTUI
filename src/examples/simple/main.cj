@@ -1,5 +1,7 @@
 package acnl.examples.simple
 
+import std.time
+
 import acnl.terminal.core.{TWidget, Render}
 import acnl.terminal.widgets.{TLabel, TListBox}
 import acnl.terminal.core.{AnsiColor, AnsiConsole}
@@ -43,6 +45,10 @@ main(): Int64 {
     label.addChild(widget)
     label.addChild(label1)
     label.endChange()
+
+    let start = time.MonoTime.now()
+    render.flush()
+    println(time.MonoTime.now() - start)
 
     console.reset()
     return 0
