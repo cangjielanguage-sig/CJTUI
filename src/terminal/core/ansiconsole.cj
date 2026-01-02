@@ -11,12 +11,20 @@ public interface AnsiConsole <: OutputStream & InputStream {
         write(text.toArray())
     }
 
+    func write(text: String): Unit {
+        write(text.toArray())
+    }
+
     func write(char: Rune): Unit
     
     func gotoxy(col: Int64, row: Int64): Unit
     func setForeground(color: AnsiColor): Unit
     func setBackground(color: AnsiColor): Unit
     func setFontStyles(styles: HashSet<AnsiTextStyle>): Unit
+    func setStyles(fg: AnsiColor, bg: AnsiColor, styles: HashSet<AnsiTextStyle>): Unit
+
+    func getEscapeSequence(fg: ?AnsiColor, bg: ?AnsiColor, styles: HashSet<AnsiTextStyle>): String
+
     func clear(): Unit
     func reset(): Unit
 

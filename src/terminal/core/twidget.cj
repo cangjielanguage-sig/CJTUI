@@ -43,6 +43,7 @@ public open class TWidget <: TObject & Focusable {
             drawBorder(render)
             clear(render)
             for (c in _children) {  //渲染子组件
+                print("${c.id} : ")
                 c.render()
             }
         }
@@ -241,6 +242,7 @@ public open class TWidget <: TObject & Focusable {
                 cr.top += p.consoleRect.top + pcr.top
                 cr.left += p.consoleRect.left + pcr.left
             }
+            println("${cr.left} ${cr.top} ${cr.width} ${cr.height}")
             cr
         }
     }

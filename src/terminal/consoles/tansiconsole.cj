@@ -2,7 +2,7 @@ package acnl.terminal.consoles
 
 import std.env.getStdIn
 import std.env.getStdOut
-import std.collection.HashSet
+import std.collection.{HashSet, ArrayList}
 
 import acnl.terminal.core.AnsiConsole
 import acnl.terminal.core.TObject
@@ -18,24 +18,8 @@ public open class TAnsiConsole <: AnsiConsole {
 
     }
 
-    public func write(buffer: Array<Byte>): Unit {
-        WRITER.write(buffer)
-        WRITER.flush()
-    }
-
-     public func write(char: Rune): Unit {
-        WRITER.write(char)
-    }
-
-    public func read(buffer: Array<Byte>): Int64 {
-        READER.read(buffer)
-    }
-    public func gotoxy(col: Int64, row: Int64): Unit {
-        WRITER.write("\u{1b}[${row};${col}H")
-    }
-
-    public func setForeground(color: AnsiColor): Unit {
-        let mode = match(color) {
+    public static func getForegroundCode(color: AnsiColor): String {
+        match(color) {
             case BLACK          => "30"        
             case RED            => "31"          
             case GREEN          => "32"        
@@ -57,11 +41,10 @@ public open class TAnsiConsole <: AnsiConsole {
                 let (r, g, b) = (UInt8(x >> 16 & 0xff), UInt8(x >> 8 & 0xff), UInt8(x))
                 "38;2;" + r.toString() + ";" + g.toString() + ";" + b.toString()
         }
-        WRITER.write(CSI + mode + "m")
     }
 
-    public func setBackground(color: AnsiColor): Unit {
-        let mode = match(color) {
+    public static func getBackgroundCode(color: AnsiColor): String {
+        match(color) {
             case BLACK          => "40"        
             case RED            => "41"          
             case GREEN          => "42"        
@@ -83,10 +66,9 @@ public open class TAnsiConsole <: AnsiConsole {
                 let (r, g, b) = (UInt8(x >> 16 & 0xff), UInt8(x >> 8 & 0xff), UInt8(x))
                 "48;2;" + r.toString() + ";" + g.toString() + ";" + b.toString()
         }
-        WRITER.write(CSI + mode + "m")
     }
 
-    public func setFontStyles(styles: HashSet<AnsiTextStyle>): Unit {
+    public static func getStylesCode(styles: HashSet<AnsiTextStyle>): String {
         var mode: String = ""
         for (style in styles) {
             let m: String = match(style) {
@@ -96,14 +78,61 @@ public open class TAnsiConsole <: AnsiConsole {
                 case DELETEDLINE => "9"
                 case UNDERLINE   => "4"
             }
-            if (m == "") { 
-                mode = ""
-                break
+            if (m != "") {
+                mode += if (mode != "") {";"} else {""} + m
             }
-            mode += if (mode != "") {";"} else {""} + m
         }
+        mode
+    }
+
+    public func getEscapeSequence(fg: ?AnsiColor, bg: ?AnsiColor, styles: HashSet<AnsiTextStyle>): String {
+        var strs = ArrayList<String>()
+        if (let Some(color) <- fg) {
+            strs.add(getForegroundCode(color))
+        }
+        if (let Some(color) <- bg) {
+            strs.add(getBackgroundCode(color))
+        }
+
+        let ss = getStylesCode(styles)
+        if (ss != "") { strs.add(ss) }
+        if (strs.size == 0) { return "" }
+        CSI + String.join(strs.toArray(), delimiter: ";") + "m"
+    }
+
+    public func write(buffer: Array<Byte>): Unit {
+        WRITER.write(buffer)
+        WRITER.flush()
+    }
+
+     public func write(char: Rune): Unit {
+        WRITER.write(char)
+    }
+
+    public func read(buffer: Array<Byte>): Int64 {
+        READER.read(buffer)
+    }
+    public func gotoxy(col: Int64, row: Int64): Unit {
+        WRITER.write(CSI + "${row};${col}H")
+    }
+
+    public func setForeground(color: AnsiColor): Unit {
+        let mode = getForegroundCode(color)
         WRITER.write(CSI + mode + "m")
-        let _ = mode
+    }
+
+    public func setBackground(color: AnsiColor): Unit {
+        let mode = getBackgroundCode(color)
+        WRITER.write(CSI + mode + "m")
+    }
+
+    public func setFontStyles(styles: HashSet<AnsiTextStyle>): Unit {
+        let mode = getStylesCode(styles)
+        if (mode != "") { WRITER.write(CSI + mode + "m") }
+    }
+
+    public func setStyles(fg: AnsiColor, bg: AnsiColor, styles: HashSet<AnsiTextStyle>): Unit {
+        WRITER.write(getEscapeSequence(fg, bg, styles))
     }
 
     public func clear(): Unit {

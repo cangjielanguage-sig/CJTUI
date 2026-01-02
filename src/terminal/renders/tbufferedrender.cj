@@ -174,15 +174,8 @@ public open class TBufferedRender <: Render {
         let (col, row) = (pos[0], pos[1])        
  
         if (let Some(console) <- CONSOLE) {
-            if (let Some(color) <- _background) {
-                console.setBackground(color)
-            }
-            if (let Some(color) <- _foreground) {
-                console.setForeground(color)
-            }
-            console.setFontStyles(_styles)
             console.gotoxy(col, row)
-            console.write(char)
+            console.write(console.getEscapeSequence(_foreground, _background, _styles) + char.toString())
         }
 
         buffer.set(row, col, PlaceHolder(char, colors:(_foreground, _background), styles: _styles))
@@ -196,14 +189,7 @@ public open class TBufferedRender <: Render {
 
     public func write(text: String): Unit {
         if (let Some(console) <- CONSOLE) {
-            if (let Some(color) <- _background) {
-                console.setBackground(color)
-            }
-            if (let Some(color) <- _foreground) {
-                console.setForeground(color)
-            }
-            console.setFontStyles(_styles)
-            console.writeAt(pos[0], pos[1], text)
+            console.writeAt(pos[0], pos[1], console.getEscapeSequence(_foreground, _background, _styles) + text)
         }
 
         let s = text.toRuneArray()
@@ -230,28 +216,21 @@ public open class TBufferedRender <: Render {
         }
     }
 
-    private func putRune<T>(ph: PlaceHolder, console: T): Unit where T <: AnsiConsole {
-        if (let Some(color) <- ph.background) {
-            console.setBackground(color)
-        }
-        if (let Some(color) <- ph.foreground) {
-            console.setForeground(color)
-        }
-        console.setFontStyles(ph.styles)
-        console.write(ph.char)
-    }
-
     public func flush(): Unit {
         if (let Some(console) <- CONSOLE) {
             var i = 0
+            var str: String = ""
             while (i < size.height) {
                 console.gotoxy(0, i)
+                str = ""
                 for (j in 0 .. size.width) {
-                    putRune(buffer.get(i, j), console)
+                    let ph = buffer.get(i, j)
+                    str += console.getEscapeSequence(ph.foreground, ph.background, ph.styles) + ph.char.toString()
                 }
+                console.write(str)
                 i++
             }
-
+            let _ = str
         }
     }
 

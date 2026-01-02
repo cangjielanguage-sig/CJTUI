@@ -9,6 +9,7 @@ import acnl.terminal.consoles.TAnsiConsole
 import acnl.terminal.core.TBorderStyle
 import acnl.terminal.core.{TSize, TAlign, TVerticalAlign}
 import acnl.terminal.renders.TBufferedRender
+import acnl.unicode.*
 
 main(): Int64 {
     let console = TAnsiConsole()
@@ -32,7 +33,7 @@ main(): Int64 {
     widget.setShadowColor(AnsiColor.RED)
     widget.endChange()
 
-    let label1 = TLabel(2, 0, "this is a text", width: 80)
+    let label1 = TLabel(2, 0, "this is a text这是一个测试this is a text", width: 80)
     label1.background = AnsiColor.RED
 
     let label = TLabel(70, 9, "", width: 80)
@@ -51,5 +52,19 @@ main(): Int64 {
     println(time.MonoTime.now() - start)
 
     console.reset()
+
+    let x = "adsfasfasfasdfas延河asd我爱北京天安门asdfasdfasdfasdfas测试"
+    x.toRuneArray().iterator().forEach({ ch => print(getDispWidth(ch))})
+    println()
+    println(getDispWidth(x))
+    println(getDispWidth(getLeftByWidth(x, 40)))
+    println(getRightByWidth(x, 32))
+    println(getCenterByWidth(x, 20))
+    println(getLeftByWidth(x, 17))
+    println(getCenterByWidth(x, 25))
+    println(getRightByWidth(x, 17))
+
+    println("this is a text这是一个测试this is a text".size)
+    println("this is a text这是一个测试this is a text".width())
     return 0
 }
