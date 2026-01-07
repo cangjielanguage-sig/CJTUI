@@ -2,7 +2,7 @@ package acnl.terminal.core
 
 import acnl.unicode.{Character, Text}
 
-// 事件： closed resized 
+// 事件： closed resized Keypress MouseMove MouserClick
 public open class TWindow <: TComponent {
     private var menuBar: Option<TWidget> = None
     private var stateBar: Option<TWidget> = None

@@ -10,10 +10,10 @@ import acnl.terminal.core.TBorderStyle
 import acnl.terminal.core.{TSize, TAlign, TVerticalAlign}
 import acnl.terminal.renders.TBufferedRender
 
-let console = TAnsiConsole()
-let render = TBufferedRender(200, 32)
-
 func test_widget(): Unit {
+    let console = TAnsiConsole()
+    let render = TBufferedRender(200, 32)
+    TBufferedRender.CONSOLE = console
     let widget = TListBox(3, 3, width: 20, height:4)   //TWidget(cw: 20, ch: 1) 
     //widget.onUpdated = { => widget.render(console)}
     widget.beginChange()
@@ -60,8 +60,11 @@ func test_widget(): Unit {
 }
 
 main(): Int64 {
-    TBufferedRender.CONSOLE = console
 ///*
+    let console = TAnsiConsole()
+    let render = TBufferedRender(200, 32)
+    TBufferedRender.CONSOLE = console
+
     let widget = TListBox(3, 3, width: 20, height:4)   //TWidget(cw: 20, ch: 1) 
     //widget.onUpdated = { => widget.render(console)}
     widget.beginChange()
