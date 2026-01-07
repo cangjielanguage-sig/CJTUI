@@ -12,11 +12,11 @@ public open class TObject {
         _id = GID
     }
 
-    public func getClassName(): String {
+    public static func getClassName(): String {
         "TObject"
     }
 
-    public func updated(): Unit {
+    public open func updated(): Unit {
         if (let Some(executor) <- onUpdated && changecount == 0) {
             executor()
         }

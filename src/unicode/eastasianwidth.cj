@@ -152,9 +152,6 @@ private const ZERO_WIDTH_TABLE: VArray<(UInt32, UInt32), $2> = [
     (0x007F, 0x009F)
 ]
 
-let _ = WIDE_AND_FULLWIDTH_TABLE
-let _ = ZERO_WIDTH_TABLE
-
 private func isDoubleWidth(value: UInt32): Bool {
     var left = 0
     var right = WIDE_AND_FULLWIDTH_TABLE.size - 1
@@ -263,6 +260,7 @@ public func getCenterByWidth(text: String, width: Int64): String {
     
 }
 
+/*
 extend Rune <: EastAsianWidth {
     public func width(): Int64 {
         getDispWidth(this)
@@ -274,3 +272,4 @@ extend String <: EastAsianWidth {
         getDispWidth(this)
     }
 }
+*/

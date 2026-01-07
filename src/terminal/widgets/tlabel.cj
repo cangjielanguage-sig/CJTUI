@@ -2,6 +2,7 @@ package acnl.terminal.widgets
 
 import acnl.terminal.core.{TWidget, Render}
 import acnl.terminal.core.{TBorderStyle, TRect, TSize, TAlign, TVerticalAlign}
+import acnl.unicode.Text
 
 public class TLabel <: TWidget {
     private var _text: String
@@ -13,30 +14,42 @@ public class TLabel <: TWidget {
         _text = text
     }
 
-    public override func render(): Unit {
-        if (let Some(render) <- RENDER) {
-            super.render()
-            let client = clientRect
-            let str = _text[0 .. min(_text.size, client.width)]
-            render.setBackground(super.background)
-            render.setForeground(super.foreground)
-            let offsetY = client.top + if (client.height > contentSize.height) {
-                match(_valign) {
-                    case TOP    => 0
-                    case MIDDLE => (client.height - contentSize.height) / 2
-                    case BOTTOM => client.height - contentSize.height
-                }
-            } else { 0 }
-            let offsetX = client.left + if (client.width > contentSize.width) {
-                match(_align) {
-                    case LEFT   => 0
-                    case CENTER => (client.width - contentSize.width) / 2
-                    case RIGHT  => client.width - contentSize.width
-                }
-            } else { 0 }
+    public override func drawClient<T>(rect: TRect, render: T): Unit where T <: Render {
+        super.drawClient(rect, render)
 
-            render.write(consoleRect.left + offsetX, consoleRect.top + offsetY, str)
+        if (_text.isEmpty()) { return }
+
+        let Y = rect.top + if (rect.height > contentSize.height) {
+            match(_valign) {
+                case TOP    => 0
+                case MIDDLE => (rect.height - contentSize.height) / 2
+                case BOTTOM => rect.height - contentSize.height
+            }
+        } else { 0 }
+
+        var X = rect.left
+
+        var dt = Text(_text)
+        if (_scrollable) {
+            if (rect.width < dt.width) {
+                dt = dt.right(dt.width - _offsetX).left(rect.width)
+            }
+        } else {
+            match(_align) {
+                case LEFT   =>
+                    dt = dt.left(rect.width)
+                case CENTER =>
+                    dt = dt.center(rect.width)
+                    X += (rect.width - dt.width) / 2
+                case RIGHT  =>
+                    dt = dt.right(rect.width)
+                    X += rect.width - dt.width
+            }
         }
+
+        render.write(X, Y, dt.toString())
+        let _ = dt
+
     }
 
     public mut prop text: String {

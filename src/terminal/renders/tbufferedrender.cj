@@ -5,6 +5,7 @@ import std.collection.HashSet
 import acnl.terminal.core.Render
 import acnl.terminal.core.{AnsiColor, AnsiTextStyle, AnsiConsole}
 import acnl.terminal.core.{TPoint, TRect, TSize}
+import acnl.unicode.{getDispWidth}
 
 private struct PlaceHolder <: Equatable<PlaceHolder> {
     var foreground: Option<AnsiColor> = None
@@ -26,23 +27,47 @@ private struct PlaceHolder <: Equatable<PlaceHolder> {
 private class ConsoleBuffer <: Equatable<ConsoleBuffer> {
     private var size = TSize(0, 0)
     private var buffer = Array<Array<PlaceHolder>>()
-    private var position: (col: Int64, row: Int64) = (0, 0)
+    private var row = 0
+    private var col = 0
 
     public init() {
         //do nothing
     }
 
-    public init(rows: Int64, cols: Int64) {
+    public init(cols: Int64, rows: Int64) {
         size = TSize(cols, rows)
         buffer = Array<Array<PlaceHolder>>(rows, {_ => Array<PlaceHolder>(cols, {_ => PlaceHolder(r' ')})})
     }
 
-    public func get(row: Int64, col: Int64): PlaceHolder {
-        buffer[row][col]
+    public func hasValidchar(r: Int64, c: Int64): Bool {
+        buffer[r][c].char != r'\0'
     }
 
-    public func set(row: Int64, col: Int64, ph: PlaceHolder): Unit {
+    public func setPostion(r: Int64, c: Int64): Unit {
+        row = r
+        col = c
+    }
+
+    public func getPosition(): (row: Int64, col: Int64) {
+        (row, col)
+    }
+
+    public func get(r: Int64, c: Int64): PlaceHolder {
+        buffer[r][c]
+    }
+
+    public func set(ph: PlaceHolder): Bool {
+        let w = getDispWidth(ph.char)
         buffer[row][col] = ph
+        col ++
+        if (w > 1) {
+            set(PlaceHolder(r'\0'))
+        }
+        if (col >= size.width) {
+            row ++
+            col = 0
+        }
+        true
     }
 
     public func resize(rows: Int64, cols: Int64): Unit {
@@ -63,27 +88,18 @@ private class ConsoleBuffer <: Equatable<ConsoleBuffer> {
     }
 
     public func clear(): Unit {
-        var i = 0
-        while (i < height) {
-            for (j in 0 .. width) {
-                buffer[i][j] = PlaceHolder(r' ')
-            }
-            i++
-        }
+        buffer = Array<Array<PlaceHolder>>(size.height, {_ => Array<PlaceHolder>(size.width, {_ => PlaceHolder(r' ')})})
     }
 
-    public func copy(from: (col: Int64, row: Int64), width: Int64, height: Int64): ConsoleBuffer {
+    public func copy(c: Int64, r: Int64, width: Int64, height: Int64): ConsoleBuffer {
         let result = ConsoleBuffer(height, width)
-        result.position = from
-        let (col, row) = (from[0], from[1])
         var i = 0
         while (i < height) {
             for (j in 0 .. width) {
-                result.buffer[i][j] = buffer[row + i][col + j]
+                result.buffer[i][j] = buffer[r + i][c + j]
             }
             i++
         }
-        let _ = (col, row)
         result
     }
 
@@ -92,15 +108,15 @@ private class ConsoleBuffer <: Equatable<ConsoleBuffer> {
             return false
         }
         var result: Bool = true
-        var row = 0
-        while (result && (row < height)) {
-            for (col in 0 .. width) {
-                if (buffer[row][col] == ot.buffer[row][col]) {
+        var r = 0
+        while (result && (r < height)) {
+            for (c in 0 .. width) {
+                if (buffer[r][c] == ot.buffer[r][c]) {
                     result = false
                     break
                 }
             }
-            row++
+            r++
         }
         result
     }
@@ -112,10 +128,6 @@ private class ConsoleBuffer <: Equatable<ConsoleBuffer> {
     public prop width: Int64 {
         get() { size.width }
     }
-
-    public prop savedPostion: (col: Int64, row: Int64) {
-        get() { position }
-    }
 }
 
 public open class TBufferedRender <: Render {
@@ -123,7 +135,6 @@ public open class TBufferedRender <: Render {
 
     private var _size: TSize
     private var _autoWrap: Bool = false
-    private var pos: (Int64, Int64) = (0, 0)
     private var fixedTopRows: Int64 = 0
     private var fixedBottomRows: Int64 = 0
 
@@ -133,9 +144,9 @@ public open class TBufferedRender <: Render {
     private var _background: ?AnsiColor = None
     private let _styles = HashSet<AnsiTextStyle>()
 
-    public init(size: TSize) {
-        this._size = size
-        buffer = ConsoleBuffer(size.height, size.width)
+    public init(cols: Int64, rows: Int64) {
+        this._size = TSize(cols, rows)
+        buffer = ConsoleBuffer(cols, rows)
     }
 
     public func getConsole(): Option<AnsiConsole> {
@@ -166,47 +177,34 @@ public open class TBufferedRender <: Render {
         _styles.add(all: styles)
     }
 
-    public func setPostion(col: Int64, row: Int64): Unit {
-        pos = (col, row)
+    public func setPostion(row: Int64, col: Int64): Unit {
+        buffer.setPostion(row, col)
     }
 
     public func write(char: Rune): Unit {
-        let (col, row) = (pos[0], pos[1])        
- 
         if (let Some(console) <- CONSOLE) {
-            console.gotoxy(col, row)
             console.write(console.getEscapeSequence(_foreground, _background, _styles) + char.toString())
         }
 
-        buffer.set(row, col, PlaceHolder(char, colors:(_foreground, _background), styles: _styles))
-
-        if ((col + 1) >= size.width) {
-            pos = (0, row + 1)
-        } else {
-            pos = (col + 1, row)
-        }
+        buffer.set(PlaceHolder(char, colors:(_foreground, _background), styles: _styles))
     }
 
     public func write(text: String): Unit {
         if (let Some(console) <- CONSOLE) {
-            console.writeAt(pos[0], pos[1], console.getEscapeSequence(_foreground, _background, _styles) + text)
+            console.write(console.getEscapeSequence(_foreground, _background, _styles) + text)
         }
 
         let s = text.toRuneArray()
-        var (row, col) = (pos[1], pos[0])
         for (i in 0 .. s.size) {
-            buffer.set(row, col + i, PlaceHolder(s[i], colors:(_foreground, _background), styles: _styles))
+            buffer.set(PlaceHolder(s[i], colors:(_foreground, _background), styles: _styles))
         }
-        col += s.size
-        if (col > buffer.width) {
-            col = 0
-            row++
-        }
-        pos = (col, row)
     }
 
     public func write(col: Int64, row: Int64, text: String): Unit {
-        pos = (col, row)
+        if (let Some(console) <- CONSOLE) {
+            console.gotoxy(col + 1, row + 1)
+        }
+        buffer.setPostion(row, col)
         write(text)
     }
 
@@ -221,11 +219,16 @@ public open class TBufferedRender <: Render {
             var i = 0
             var str: String = ""
             while (i < size.height) {
-                console.gotoxy(0, i)
+                console.gotoxy(1, i + 1)
                 str = ""
                 for (j in 0 .. size.width) {
                     let ph = buffer.get(i, j)
-                    str += console.getEscapeSequence(ph.foreground, ph.background, ph.styles) + ph.char.toString()
+                    if (ph.char == r'\0') { continue }
+                    if ((j == size.width - 1) && (getDispWidth(ph.char) > 1)) {
+                        str += " "
+                    } else {
+                        str += console.getEscapeSequence(ph.foreground, ph.background, ph.styles) + ph.char.toString()
+                    }
                 }
                 console.write(str)
                 i++
@@ -248,8 +251,9 @@ public open class TBufferedRender <: Render {
     public func clear(rect!: TRect): Unit {
         var i = 0
         while(i < rect.height) {
-            for (j in 0 .. rect.width) {
-                buffer.set(rect.top + i, rect.left + j, PlaceHolder(r' '))
+            buffer.setPostion(i, rect.left)
+            for (_ in 0 .. rect.width) {
+                buffer.set(PlaceHolder(r' '))
             }
             i++
         }
@@ -264,11 +268,11 @@ public open class TBufferedRender <: Render {
     }
 
     public prop col: Int64 {   //当前光标所在的列号
-        get() { pos[0] }
+        get() { buffer.getPosition()[1] }
     }
 
     public prop row: Int64 {   //当前光标所在的行号
-        get() { pos[1] }
+        get() { buffer.getPosition()[0] }
     }
 
     public mut prop autoWrap: Bool {    //是否自动换行

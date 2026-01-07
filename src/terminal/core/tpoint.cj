@@ -15,10 +15,9 @@ public class TPoint <: TObject & Equatable<TPoint> {
     }
 
     public func moveto(col: Int64, row: Int64): Unit {
-        beginChange()
-        this.col = col
-        this.row = row
-        endChange()
+        _col = col
+        _row = row
+        updated()
     }
 
     public mut prop col: Int64 {
